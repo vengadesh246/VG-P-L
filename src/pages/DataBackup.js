@@ -1,3 +1,4 @@
+// src/pages/DataBackup.js
 import { useRef, useState } from "react";
 
 const todayStamp = () => new Date().toISOString().slice(0, 10);
@@ -19,7 +20,9 @@ const humanSize = () => {
       bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
     }
   }
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(2)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
+  return bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(2)} MB`
+    : `${(bytes / 1024).toFixed(1)} KB`;
 };
 
 const DATA_KEYS = ["stocks", "incomes", "expenses", "customers", "suppliers", "paddyData"];
@@ -29,7 +32,11 @@ const readCounts = () =>
     let n = 0;
     try {
       const v = JSON.parse(localStorage.getItem(key) || "[]");
-      n = Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : 0;
+      n = Array.isArray(v)
+        ? v.length
+        : v && typeof v === "object"
+        ? Object.keys(v).length
+        : 0;
     } catch {
       n = 0;
     }
@@ -40,10 +47,10 @@ export default function DataBackup() {
   const fileRef = useRef(null);
   const textRef = useRef(null);
 
-  const [msg, setMsg]         = useState(null); // { type: "ok" | "err" | "info", text }
-  const [name, setName]       = useState(`vengad_backup_${todayStamp()}`);
-  const [ioText, setIoText]   = useState("");
-  const [busy, setBusy]       = useState(false);
+  const [msg, setMsg] = useState(null); // { type: "ok" | "err" | "info", text }
+  const [name, setName] = useState(`vengad_backup_${todayStamp()}`);
+  const [ioText, setIoText] = useState("");
+  const [busy, setBusy] = useState(false);
 
   /* ---------- Build JSON ---------- */
   const buildJSON = () =>
@@ -59,7 +66,9 @@ export default function DataBackup() {
       2
     );
 
-  const safeName = () => (name || `vengad_backup_${todayStamp()}`).replace(/[^\w\-]+/g, "_");
+  // ✅ FIXED: removed useless escape in character class
+  const safeName = () =>
+    (name || `vengad_backup_${todayStamp()}`).replace(/[^\w-]+/g, "_");
 
   /* ---------- DOWNLOAD ---------- */
   const download = async () => {
@@ -68,7 +77,6 @@ export default function DataBackup() {
     const fileName = `${safeName()}.json`;
     const blob = new Blob([json], { type: "application/json" });
 
-    // 1) Best mobile experience: Web Share API (file goes to Files/Downloads)
     try {
       const file = new File([blob], fileName, { type: "application/json" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -83,10 +91,8 @@ export default function DataBackup() {
         setBusy(false);
         return;
       }
-      // any other error → fall through to normal download
     }
 
-    // 2) Standard download (Android Chrome, desktop)
     try {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -118,13 +124,16 @@ export default function DataBackup() {
     }
   };
 
-  /* ---------- COPY TEXT (works everywhere, cross-device) ---------- */
+  /* ---------- COPY TEXT ---------- */
   const copyText = async () => {
     const json = buildJSON();
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(json);
-        setMsg({ type: "ok", text: "✅ Backup copied to clipboard. Paste it in WhatsApp / Notes / email." });
+        setMsg({
+          type: "ok",
+          text: "✅ Backup copied to clipboard. Paste it in WhatsApp / Notes / email.",
+        });
         return;
       }
     } catch {
@@ -148,7 +157,6 @@ export default function DataBackup() {
       return;
     }
 
-    // Accept { data: {...} }  OR  plain { key: "value" }  OR  the inner data object
     let data = null;
     if (parsed && parsed.data && typeof parsed.data === "object") data = parsed.data;
     else if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed;
@@ -159,7 +167,12 @@ export default function DataBackup() {
     }
 
     const keys = Object.keys(data);
-    if (!window.confirm(`Restore ${keys.length} data set(s)?\n\nThis will REPLACE current data on this device.`)) return;
+    if (
+      !window.confirm(
+        `Restore ${keys.length} data set(s)?\n\nThis will REPLACE current data on this device.`
+      )
+    )
+      return;
 
     try {
       keys.forEach((k) => {
@@ -181,7 +194,7 @@ export default function DataBackup() {
     reader.onload = (ev) => applyBackup(ev.target.result);
     reader.onerror = () => setMsg({ type: "err", text: "❌ Could not read the file." });
     reader.readAsText(file);
-    e.target.value = ""; // allow picking the same file again
+    e.target.value = "";
   };
 
   const restoreFromText = () => {
@@ -208,14 +221,18 @@ export default function DataBackup() {
 
   return (
     <div>
-      <h2 style={{ marginBottom: 14 }}>💾 Backup & Restore</h2>
+      <h2 style={{ marginBottom: 14 }}>💾 Backup &amp; Restore</h2>
 
       {msg && (
         <div
           className="card"
           style={{
             borderLeft: `4px solid ${
-              msg.type === "ok" ? "var(--success)" : msg.type === "err" ? "var(--danger)" : "var(--primary)"
+              msg.type === "ok"
+                ? "var(--success)"
+                : msg.type === "err"
+                ? "var(--danger)"
+                : "var(--primary)"
             }`,
           }}
         >
@@ -223,7 +240,6 @@ export default function DataBackup() {
         </div>
       )}
 
-      {/* ---------- CURRENT DATA ---------- */}
       <div className="card">
         <h3 className="section-title">📊 Current Data ({humanSize()})</h3>
         <div className="table-wrap">
@@ -232,7 +248,9 @@ export default function DataBackup() {
               {summary.map((s) => (
                 <tr key={s.key}>
                   <td style={{ textTransform: "capitalize" }}>{s.key}</td>
-                  <td style={{ textAlign: "right", fontWeight: 700 }}>{s.n} records</td>
+                  <td style={{ textAlign: "right", fontWeight: 700 }}>
+                    {s.n} records
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -240,27 +258,37 @@ export default function DataBackup() {
         </div>
       </div>
 
-      {/* ---------- DOWNLOAD ---------- */}
       <div className="card">
         <h3 className="section-title">⬇️ Download Backup</h3>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Backup name" />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Backup name"
+        />
         <div className="btn-row">
           <button className="btn-success" onClick={download} disabled={busy}>
             {busy ? "⏳ Please wait…" : `📥 Save ${safeName()}.json`}
           </button>
-          <button className="btn-secondary" onClick={copyText}>📋 Copy backup text</button>
+          <button className="btn-secondary" onClick={copyText}>
+            📋 Copy backup text
+          </button>
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-          On phones the file will be sent to your <strong>Files / Downloads</strong> app (or the share sheet).
-          If it doesn't appear, tap <strong>Copy backup text</strong> and paste it into Notes / WhatsApp to move it.
+          On phones the file will be sent to your <strong>Files / Downloads</strong>{" "}
+          app (or the share sheet). If it doesn't appear, tap{" "}
+          <strong>Copy backup text</strong> and paste it into Notes / WhatsApp to move
+          it.
         </p>
       </div>
 
-      {/* ---------- RESTORE ---------- */}
       <div className="card">
         <h3 className="section-title">⬆️ Restore on This Device</h3>
 
-        <button className="btn-secondary" style={{ width: "100%" }} onClick={() => fileRef.current.click()}>
+        <button
+          className="btn-secondary"
+          style={{ width: "100%" }}
+          onClick={() => fileRef.current.click()}
+        >
           📂 Choose backup .json file
         </button>
         <input
@@ -284,11 +312,12 @@ export default function DataBackup() {
         />
         <div className="btn-row">
           <button onClick={restoreFromText}>♻️ Restore from text</button>
-          <button className="btn-ghost" onClick={() => setIoText("")}>Clear</button>
+          <button className="btn-ghost" onClick={() => setIoText("")}>
+            Clear
+          </button>
         </div>
       </div>
 
-      {/* ---------- DANGER ---------- */}
       <div className="card" style={{ borderLeft: "4px solid var(--danger)" }}>
         <h3 className="section-title">🗑 Danger Zone</h3>
         <button className="btn-danger" style={{ width: "100%" }} onClick={clearAll}>
