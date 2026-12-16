@@ -1,19 +1,20 @@
 import React, { useState } from "react";
 import "./styles.css";
 
-import Dashboard       from "./pages/Dashboard";
-import AddStock        from "./pages/AddStock";
-import ProfitLoss      from "./pages/ProfitLoss";
-import Income          from "./pages/Income";
-import Expense         from "./pages/Expense";
-import Reports         from "./pages/Reports";
-import Charts          from "./pages/Charts";
-import AdvancedReports from "./pages/AdvancedReports";
-import Ledger          from "./pages/Ledger";
-import PaddyProcessing from "./pages/PaddyProcessing";
-import DataBackup      from "./pages/DataBackup";
-import PaddyBilling    from "./pages/PaddyBilling";
-import DailyReport     from "./pages/DailyReport";   // NEW
+import Dashboard          from "./pages/Dashboard";
+import AddStock           from "./pages/AddStock";
+import ProfitLoss         from "./pages/ProfitLoss";
+import Income             from "./pages/Income";
+import Expense            from "./pages/Expense";
+import Reports            from "./pages/Reports";
+import Charts             from "./pages/Charts";
+import AdvancedReports    from "./pages/AdvancedReports";
+import Ledger             from "./pages/Ledger";
+import PaddyProcessing    from "./pages/PaddyProcessing";
+import DataBackup         from "./pages/DataBackup";
+import PaddyBilling       from "./pages/PaddyBilling";
+import DailyReport        from "./pages/DailyReport";
+import VoiceIncomeExpense from "./pages/VoiceIncomeExpense";
 
 const BOTTOM_TABS = [
   { id: "dashboard", label: "Home",   icon: "🏠" },
@@ -24,15 +25,16 @@ const BOTTOM_TABS = [
 ];
 
 const MORE_ITEMS = [
-  { id: "daily",    label: "Day Book",       icon: "📅" },  // NEW
-  { id: "profit",   label: "Profit & Loss",  icon: "💰" },
-  { id: "income",   label: "Income",         icon: "📈" },
-  { id: "expense",  label: "Expense",        icon: "📉" },
-  { id: "reports",  label: "Reports",        icon: "📊" },
-  { id: "charts",   label: "Charts",         icon: "📈" },
-  { id: "advanced", label: "Insights",       icon: "🔍" },
-  { id: "billing",  label: "Paddy Billing",  icon: "🧮" },
-  { id: "backup",   label: "Backup",         icon: "💾" },
+  { id: "voice",    label: "Voice Entry",   icon: "🎤" },
+  { id: "daily",    label: "Day Book",      icon: "📅" },
+  { id: "profit",   label: "Profit & Loss", icon: "💰" },
+  { id: "income",   label: "Income",        icon: "📈" },
+  { id: "expense",  label: "Expense",       icon: "📉" },
+  { id: "reports",  label: "Reports",       icon: "📊" },
+  { id: "charts",   label: "Charts",        icon: "📈" },
+  { id: "advanced", label: "Insights",      icon: "🔍" },
+  { id: "billing",  label: "Paddy Billing", icon: "🧮" },
+  { id: "backup",   label: "Backup",        icon: "💾" },
 ];
 
 export default function App() {
@@ -41,7 +43,10 @@ export default function App() {
   const [moreOpen, setMoreOpen]     = useState(false);
   const [ledgerType, setLedgerType] = useState("customer");
 
-  const goToLedger = (type) => { setLedgerType(type); setPage("ledger"); };
+  const goToLedger = (type) => {
+    setLedgerType(type);
+    setPage("ledger");
+  };
 
   const renderPage = () => {
     switch (page) {
@@ -49,7 +54,8 @@ export default function App() {
       case "stock":     return <AddStock />;
       case "ledger":    return <Ledger type={ledgerType} onChangeType={setLedgerType} />;
       case "paddy":     return <PaddyProcessing onNavigateToBilling={() => setPage("billing")} />;
-      case "daily":     return <DailyReport />;                 // NEW
+      case "voice":     return <VoiceIncomeExpense />;
+      case "daily":     return <DailyReport />;
       case "profit":    return <ProfitLoss />;
       case "income":    return <Income />;
       case "expense":   return <Expense />;
@@ -62,7 +68,9 @@ export default function App() {
     }
   };
 
-  const activeTab = ["dashboard", "stock", "ledger", "paddy"].includes(page) ? page : "";
+  const activeTab = ["dashboard", "stock", "ledger", "paddy"].includes(page)
+    ? page
+    : "";
 
   return (
     <div className={dark ? "dark app-shell" : "app-shell"}>
@@ -82,8 +90,14 @@ export default function App() {
             <h3 style={{ margin: "4px 0 14px" }}>More Options</h3>
             <div className="more-grid">
               {MORE_ITEMS.map((item) => (
-                <button key={item.id} className="more-tile"
-                  onClick={() => { setPage(item.id); setMoreOpen(false); }}>
+                <button
+                  key={item.id}
+                  className="more-tile"
+                  onClick={() => {
+                    setPage(item.id);
+                    setMoreOpen(false);
+                  }}
+                >
                   <span className="more-tile-icon">{item.icon}</span>
                   <span className="more-tile-label">{item.label}</span>
                 </button>
@@ -97,11 +111,17 @@ export default function App() {
         {BOTTOM_TABS.map((tab) => {
           const isActive = tab.id === "more" ? moreOpen : activeTab === tab.id;
           return (
-            <button key={tab.id} className={`nav-item ${isActive ? "active" : ""}`}
+            <button
+              key={tab.id}
+              className={`nav-item ${isActive ? "active" : ""}`}
               onClick={() => {
                 if (tab.id === "more") setMoreOpen(true);
-                else { setPage(tab.id); setMoreOpen(false); }
-              }}>
+                else {
+                  setPage(tab.id);
+                  setMoreOpen(false);
+                }
+              }}
+            >
               <span className="nav-icon">{tab.icon}</span>
               <span className="nav-label">{tab.label}</span>
             </button>

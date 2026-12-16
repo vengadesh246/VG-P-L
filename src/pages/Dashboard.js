@@ -68,7 +68,10 @@ export default function Dashboard({ onNavigate, onOpenLedger }) {
       >
         <p>Net Position (Income – Expense + Stock Profit)</p>
         <div className="big">{money(stats.net)}</div>
-        <div className="row" style={{ gap: 14, marginTop: 8, fontSize: 12, opacity: 0.9 }}>
+        <div
+          className="row"
+          style={{ gap: 14, marginTop: 8, fontSize: 12, opacity: 0.9 }}
+        >
           <span>Income: {money(stats.totalIncome)}</span>
           <span>Expense: {money(stats.totalExpense)}</span>
           <span>Stock P: {money(stats.stockProfit)}</span>
@@ -77,6 +80,13 @@ export default function Dashboard({ onNavigate, onOpenLedger }) {
 
       {/* QUICK ACTIONS */}
       <div className="grid-3" style={{ marginBottom: 14 }}>
+        <button
+          onClick={() => onNavigate("voice")}
+          style={{ padding: 14, background: "var(--success)" }}
+        >
+          🎤<br />
+          <span style={{ fontSize: 12 }}>Voice Entry</span>
+        </button>
         <button onClick={() => onNavigate("stock")} style={{ padding: 14 }}>
           📦<br />
           <span style={{ fontSize: 12 }}>Stock</span>
@@ -107,7 +117,7 @@ export default function Dashboard({ onNavigate, onOpenLedger }) {
       <div className="grid-2" style={{ marginBottom: 14 }}>
         <div
           className="stat-tile"
-          onClick={() => onOpenLedger?.("customer")}
+          onClick={() => onNavigate("voice")}
           style={{ cursor: "pointer" }}
         >
           <div className="label">👥 Customers owe you</div>
@@ -117,7 +127,7 @@ export default function Dashboard({ onNavigate, onOpenLedger }) {
         </div>
         <div
           className="stat-tile"
-          onClick={() => onOpenLedger?.("supplier")}
+          onClick={() => onNavigate("voice")}
           style={{ cursor: "pointer" }}
         >
           <div className="label">🏭 You owe suppliers</div>
