@@ -1,8 +1,15 @@
 // src/pages/VoiceIncomeExpense.js
 import { useEffect, useRef, useState } from "react";
 
-/* ---------- Date helper ---------- */
+/* ---------- Date helpers ---------- */
 const todayISO = () => new Date().toLocaleDateString("en-CA");
+const nowTime = () =>
+  new Date().toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
 
 /* ---------- Speech recognition ---------- */
 const SpeechRecognition =
@@ -98,34 +105,43 @@ export default function VoiceIncomeExpense() {
   const [tab, setTab] = useState("income");
   const [listening, setListening] = useState(false);
   const [lang, setLang] = useState("ta-IN");
-  const [description, setDescription] = useState(""); // stores spoken words
+  const [description, setDescription] = useState(""); // current note text
   const [amount, setAmount] = useState("");           // amount entered separately
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [notes, setNotes] = useState([]);             // ALL notes (both tabs)
   const [msg, setMsg] = useState(null);
-  const [voiceMode, setVoiceMode] = useState(null); // "description" | "amount" | null
+  const [voiceMode, setVoiceMode] = useState(null);   // "note" | "amount" | null
+  const [openDates, setOpenDates] = useState({});     // { "2025-01-15": true }
 
   const recognitionRef = useRef(null);
 
+  /* ---------- Load from localStorage ---------- */
   const reload = () => {
     setIncomes(JSON.parse(localStorage.getItem("incomes") || "[]"));
     setExpenses(JSON.parse(localStorage.getItem("expenses") || "[]"));
+    setNotes(JSON.parse(localStorage.getItem("voiceNotes") || "[]"));
   };
 
   useEffect(() => {
     reload();
   }, []);
 
+  /* ---------- Save helpers ---------- */
   const saveIncome = (data) => {
     setIncomes(data);
     localStorage.setItem("incomes", JSON.stringify(data));
   };
-
   const saveExpense = (data) => {
     setExpenses(data);
     localStorage.setItem("expenses", JSON.stringify(data));
   };
+  const saveNotes = (data) => {
+    setNotes(data);
+    localStorage.setItem("voiceNotes", JSON.stringify(data));
+  };
 
+  /* ---------- Add entry (income/expense) ---------- */
   const addEntry = (desc, amt) => {
     const n = Number(amt);
     if (!desc || !desc.trim()) {
@@ -153,6 +169,24 @@ export default function VoiceIncomeExpense() {
     setAmount("");
   };
 
+  /* ---------- Save a NOTE (voice text) ---------- */
+  const saveNote = (text) => {
+    if (!text || !text.trim()) return;
+    const note = {
+      id: Date.now(),
+      text: text.trim(),
+      time: nowTime(),
+      date: todayISO(),
+      lang: lang === "ta-IN" ? "தமிழ்" : "English",
+    };
+    saveNotes([...notes, note]);
+    setMsg({
+      type: "ok",
+      text: `📝 Note saved (${note.time}) in ${note.lang}.`,
+    });
+  };
+
+  /* ---------- Delete entry ---------- */
   const del = (id) => {
     if (!window.confirm("Delete this entry?")) return;
     if (tab === "income") {
@@ -162,7 +196,13 @@ export default function VoiceIncomeExpense() {
     }
   };
 
-  /* ---------- Voice: capture description OR amount ---------- */
+  /* ---------- Delete note ---------- */
+  const delNote = (id) => {
+    if (!window.confirm("Delete this note?")) return;
+    saveNotes(notes.filter((n) => n.id !== id));
+  };
+
+  /* ---------- Voice: capture note OR amount ---------- */
   const startVoice = (mode) => {
     if (!SpeechRecognition) {
       setMsg({
@@ -192,8 +232,8 @@ export default function VoiceIncomeExpense() {
       setMsg({
         type: "info",
         text:
-          mode === "description"
-            ? "🎤 Listening… speak the item / description."
+          mode === "note"
+            ? "🎤 Listening… speak your note (Tamil or English)."
             : "🎤 Listening… speak the amount.",
       });
     };
@@ -203,22 +243,16 @@ export default function VoiceIncomeExpense() {
       setListening(false);
       setVoiceMode(null);
 
-      if (mode === "description") {
-        // Store EVERY word spoken as the description
+      if (mode === "note") {
+        // Store EVERY spoken word in description + auto-save as a note
         setDescription(text);
-        setMsg({
-          type: "ok",
-          text: `📝 Description stored: "${text}". Now enter the amount.`,
-        });
+        saveNote(text);
       } else {
         // Parse amount from speech
         const num = wordsToNumber(text);
         if (!isNaN(num) && num > 0) {
           setAmount(String(num));
-          setMsg({
-            type: "ok",
-            text: `💰 Amount stored: ₹${num}.`,
-          });
+          setMsg({ type: "ok", text: `💰 Amount stored: ₹${num}.` });
         } else {
           setMsg({
             type: "err",
@@ -250,12 +284,8 @@ export default function VoiceIncomeExpense() {
   };
 
   const pickItem = (item) => {
-    // Quick-select fills the description field (append if existing)
     setDescription((prev) => (prev ? `${prev} ${item.label}` : item.label));
-    setMsg({
-      type: "info",
-      text: `📌 Added to description: ${item.label}`,
-    });
+    setMsg({ type: "info", text: `📌 Added to description: ${item.label}` });
   };
 
   const manualSave = () => {
@@ -265,6 +295,20 @@ export default function VoiceIncomeExpense() {
   const items = tab === "income" ? INCOME_ITEMS : EXPENSE_ITEMS;
   const list = tab === "income" ? incomes : expenses;
   const total = list.reduce((s, i) => s + Number(i.amount || 0), 0);
+
+  /* ---------- Group notes by date ---------- */
+  const notesByDate = {};
+  notes.forEach((n) => {
+    const d = String(n.date || "").slice(0, 10);
+    if (!d) return;
+    if (!notesByDate[d]) notesByDate[d] = [];
+    notesByDate[d].push(n);
+  });
+  const dateKeys = Object.keys(notesByDate).sort((a, b) => b.localeCompare(a));
+
+  const toggleDate = (d) => {
+    setOpenDates((prev) => ({ ...prev, [d]: !prev[d] }));
+  };
 
   return (
     <div>
@@ -331,43 +375,52 @@ export default function VoiceIncomeExpense() {
         </div>
       </div>
 
-      {/* STEP 1: DESCRIPTION (voice or type) */}
+      {/* STEP 1: NOTES (voice or type) */}
       <div className="card">
-        <h3 className="section-title">1️⃣ Description (Item / Reason)</h3>
+        <h3 className="section-title">1️⃣ Note (Voice Typing)</h3>
 
         <button
-          onClick={() => startVoice("description")}
+          onClick={() => startVoice("note")}
           style={{
             width: "100%",
             padding: 14,
             fontSize: 15,
             marginBottom: 10,
             background:
-              listening && voiceMode === "description"
+              listening && voiceMode === "note"
                 ? "var(--danger)"
                 : "var(--primary)",
           }}
         >
-          {listening && voiceMode === "description"
+          {listening && voiceMode === "note"
             ? "⏹ Stop Listening…"
-            : "🎤 Speak Description"}
+            : "🎤 Speak Note (Tamil / English)"}
         </button>
 
         <textarea
-          placeholder="Every spoken word will appear here. You can also type or edit."
+          placeholder="Every spoken word will appear here and be saved as a note. You can also type or edit."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
           style={{ fontSize: 15 }}
         />
 
-        {/* Quick-select icons append to description */}
+        <button
+          className="btn-secondary"
+          style={{ width: "100%", marginTop: 6 }}
+          onClick={() => saveNote(description)}
+          disabled={!description.trim()}
+        >
+          💾 Save this text as Note
+        </button>
+
+        {/* BIG QUICK-SELECT ICONS */}
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))",
-            gap: 10,
-            marginTop: 6,
+            gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+            gap: 12,
+            marginTop: 12,
           }}
         >
           {items.map((it) => (
@@ -375,22 +428,23 @@ export default function VoiceIncomeExpense() {
               key={it.en}
               onClick={() => pickItem(it)}
               style={{
-                padding: "12px 6px",
+                padding: "18px 8px",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 6,
+                gap: 8,
                 background: "var(--bg)",
                 color: "var(--text)",
-                border: "1px solid var(--border)",
-                borderRadius: 12,
-                fontSize: 12,
-                fontWeight: 600,
+                border: "2px solid var(--border)",
+                borderRadius: 14,
+                fontSize: 14,
+                fontWeight: 700,
+                minHeight: 110,
               }}
             >
-              <span style={{ fontSize: 22 }}>{it.icon}</span>
-              <span>{it.label}</span>
-              <span style={{ fontSize: 10, opacity: 0.7 }}>{it.en}</span>
+              <span style={{ fontSize: 40 }}>{it.icon}</span>
+              <span style={{ fontSize: 14 }}>{it.label}</span>
+              <span style={{ fontSize: 11, opacity: 0.7 }}>{it.en}</span>
             </button>
           ))}
         </div>
@@ -453,6 +507,106 @@ export default function VoiceIncomeExpense() {
           {msg.text}
         </div>
       )}
+
+      {/* ============ NOTES DROPDOWN (DATE-WISE) ============ */}
+      <div className="card">
+        <h3 className="section-title">📝 Saved Notes ({notes.length})</h3>
+
+        {dateKeys.length === 0 && (
+          <div className="empty">No notes yet. Speak or type a note above.</div>
+        )}
+
+        {dateKeys.map((d) => {
+          const listForDay = notesByDate[d]
+            .slice()
+            .sort((a, b) => b.id - a.id);
+          const open = !!openDates[d];
+
+          return (
+            <div
+              key={d}
+              style={{
+                marginBottom: 8,
+                border: "1px solid var(--border)",
+                borderRadius: 12,
+                overflow: "hidden",
+              }}
+            >
+              {/* DROPDOWN HEADER */}
+              <button
+                onClick={() => toggleDate(d)}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 14px",
+                  background: open ? "rgba(79,70,229,0.08)" : "var(--bg)",
+                  color: "var(--text)",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  borderRadius: 0,
+                }}
+              >
+                <span>
+                  📅 {d}{" "}
+                  <span className="muted" style={{ fontWeight: 400 }}>
+                    ({listForDay.length} note
+                    {listForDay.length > 1 ? "s" : ""})
+                  </span>
+                </span>
+                <span style={{ fontSize: 18 }}>{open ? "▲" : "▼"}</span>
+              </button>
+
+              {/* DROPDOWN BODY */}
+              {open && (
+                <div style={{ padding: "6px 10px 10px" }}>
+                  {listForDay.map((n) => (
+                    <div
+                      key={n.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 8,
+                        padding: "8px 0",
+                        borderBottom: "1px solid var(--border)",
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 600,
+                            lineHeight: 1.4,
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {n.text}
+                        </div>
+                        <div
+                          className="muted"
+                          style={{ fontSize: 11, marginTop: 4 }}
+                        >
+                          ⏰ {n.time} · 🌐 {n.lang}
+                        </div>
+                      </div>
+                      <button
+                        className="btn-ghost"
+                        style={{ padding: "2px 8px" }}
+                        onClick={() => delNote(n.id)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       {/* ENTRIES */}
       <div className="card">
