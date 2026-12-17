@@ -398,7 +398,7 @@ export default function VoiceIncomeExpense() {
         </button>
 
         <textarea
-          placeholder="Every spoken word will appear here and be saved as a note. You can also type or edit."
+          placeholder="Type or speak"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
