@@ -105,14 +105,15 @@ export default function VoiceIncomeExpense() {
   const [tab, setTab] = useState("income");
   const [listening, setListening] = useState(false);
   const [lang, setLang] = useState("ta-IN");
-  const [description, setDescription] = useState(""); // current note text
-  const [amount, setAmount] = useState("");           // amount entered separately
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
-  const [notes, setNotes] = useState([]);             // ALL notes (both tabs)
+  const [notes, setNotes] = useState([]);
   const [msg, setMsg] = useState(null);
-  const [voiceMode, setVoiceMode] = useState(null);   // "note" | "amount" | null
-  const [openDates, setOpenDates] = useState({});     // { "2025-01-15": true }
+  const [voiceMode, setVoiceMode] = useState(null);
+  const [openDates, setOpenDates] = useState({});       // notes dropdown
+  const [openEntryDates, setOpenEntryDates] = useState({}); // entries dropdown
 
   const recognitionRef = useRef(null);
 
@@ -157,6 +158,7 @@ export default function VoiceIncomeExpense() {
       description: desc.trim(),
       amount: n,
       date: todayISO(),
+      time: nowTime(),
     };
     if (tab === "income") {
       saveIncome([...incomes, entry]);
@@ -244,11 +246,9 @@ export default function VoiceIncomeExpense() {
       setVoiceMode(null);
 
       if (mode === "note") {
-        // Store EVERY spoken word in description + auto-save as a note
         setDescription(text);
         saveNote(text);
       } else {
-        // Parse amount from speech
         const num = wordsToNumber(text);
         if (!isNaN(num) && num > 0) {
           setAmount(String(num));
@@ -308,6 +308,22 @@ export default function VoiceIncomeExpense() {
 
   const toggleDate = (d) => {
     setOpenDates((prev) => ({ ...prev, [d]: !prev[d] }));
+  };
+
+  /* ---------- Group entries (income/expense) by date ---------- */
+  const entriesByDate = {};
+  list.forEach((e) => {
+    const d = String(e.date || "").slice(0, 10);
+    if (!d) return;
+    if (!entriesByDate[d]) entriesByDate[d] = [];
+    entriesByDate[d].push(e);
+  });
+  const entryDateKeys = Object.keys(entriesByDate).sort((a, b) =>
+    b.localeCompare(a)
+  );
+
+  const toggleEntryDate = (d) => {
+    setOpenEntryDates((prev) => ({ ...prev, [d]: !prev[d] }));
   };
 
   return (
@@ -377,25 +393,44 @@ export default function VoiceIncomeExpense() {
 
       {/* STEP 1: NOTES (voice or type) */}
       <div className="card">
-        <h3 className="section-title">1️⃣ Note (Voice Typing)</h3>
-
-        <button
-          onClick={() => startVoice("note")}
+        <div
           style={{
-            width: "100%",
-            padding: 14,
-            fontSize: 15,
-            marginBottom: 10,
-            background:
-              listening && voiceMode === "note"
-                ? "var(--danger)"
-                : "var(--primary)",
+            display: "flex",
+            justifyContent: "center",
+            marginBottom: 12,
           }}
         >
-          {listening && voiceMode === "note"
-            ? "⏹ Stop Listening…"
-            : "🎤 Speak Note (Tamil / English)"}
-        </button>
+          {/* ROUND SPEAK BUTTON */}
+          <button
+            onClick={() => startVoice("note")}
+            aria-label="Speak"
+            style={{
+              width: 90,
+              height: 90,
+              borderRadius: "50%",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 40,
+              background:
+                listening && voiceMode === "note"
+                  ? "var(--danger)"
+                  : "var(--primary)",
+              color: "#fff",
+              boxShadow:
+                listening && voiceMode === "note"
+                  ? "0 0 0 0 rgba(239,68,68,0.7)"
+                  : "0 6px 18px rgba(79,70,229,0.35)",
+              animation:
+                listening && voiceMode === "note"
+                  ? "speakPulse 1.2s infinite"
+                  : "none",
+            }}
+          >
+            {listening && voiceMode === "note" ? "⏹" : "🗣️"}
+          </button>
+        </div>
 
         <textarea
           placeholder="Type or speak"
@@ -454,23 +489,44 @@ export default function VoiceIncomeExpense() {
       <div className="card">
         <h3 className="section-title">2️⃣ Amount (₹)</h3>
 
-        <button
-          onClick={() => startVoice("amount")}
+        <div
           style={{
-            width: "100%",
-            padding: 14,
-            fontSize: 15,
-            marginBottom: 10,
-            background:
-              listening && voiceMode === "amount"
-                ? "var(--danger)"
-                : "var(--primary)",
+            display: "flex",
+            justifyContent: "center",
+            marginBottom: 12,
           }}
         >
-          {listening && voiceMode === "amount"
-            ? "⏹ Stop Listening…"
-            : "🎤 Speak Amount"}
-        </button>
+          {/* ROUND SPEAK AMOUNT BUTTON */}
+          <button
+            onClick={() => startVoice("amount")}
+            aria-label="Speak amount"
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: "50%",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 34,
+              background:
+                listening && voiceMode === "amount"
+                  ? "var(--danger)"
+                  : "var(--primary)",
+              color: "#fff",
+              boxShadow:
+                listening && voiceMode === "amount"
+                  ? "0 0 0 0 rgba(239,68,68,0.7)"
+                  : "0 6px 18px rgba(79,70,229,0.35)",
+              animation:
+                listening && voiceMode === "amount"
+                  ? "speakPulse 1.2s infinite"
+                  : "none",
+            }}
+          >
+            {listening && voiceMode === "amount" ? "⏹" : "🔊"}
+          </button>
+        </div>
 
         <input
           type="number"
@@ -481,7 +537,14 @@ export default function VoiceIncomeExpense() {
         />
 
         <button
-          style={{ width: "100%", marginTop: 6 }}
+          style={{
+            width: "100%",
+            marginTop: 6,
+            padding: 14,
+            fontSize: 15,
+            background:
+              tab === "income" ? "var(--success)" : "var(--danger)",
+          }}
           onClick={manualSave}
           disabled={!description.trim() || !amount}
         >
@@ -608,7 +671,7 @@ export default function VoiceIncomeExpense() {
         })}
       </div>
 
-      {/* ENTRIES */}
+      {/* ============ ENTRIES DROPDOWN (DATE-WISE) ============ */}
       <div className="card">
         <div className="row-between" style={{ marginBottom: 10 }}>
           <h3 className="section-title" style={{ margin: 0 }}>
@@ -624,47 +687,129 @@ export default function VoiceIncomeExpense() {
           </span>
         </div>
 
-        {list.length === 0 && <div className="empty">No entries yet</div>}
+        {entryDateKeys.length === 0 && (
+          <div className="empty">No entries yet</div>
+        )}
 
-        {list
-          .slice()
-          .reverse()
-          .map((i) => (
+        {entryDateKeys.map((d) => {
+          const entriesForDay = entriesByDate[d]
+            .slice()
+            .sort((a, b) => b.id - a.id);
+          const dayTotal = entriesForDay.reduce(
+            (s, e) => s + Number(e.amount || 0),
+            0
+          );
+          const open = !!openEntryDates[d];
+
+          return (
             <div
-              key={i.id}
-              className="row-between"
+              key={d}
               style={{
-                padding: "8px 0",
-                borderBottom: "1px solid var(--border)",
+                marginBottom: 8,
+                border: "1px solid var(--border)",
+                borderRadius: 12,
+                overflow: "hidden",
               }}
             >
-              <div style={{ flex: 1, paddingRight: 8 }}>
-                <strong>{i.description}</strong>
-                <div className="muted" style={{ fontSize: 11 }}>
-                  {i.date}
-                </div>
-              </div>
-              <div className="row" style={{ gap: 8 }}>
-                <span
-                  style={{
-                    fontWeight: 700,
-                    color:
-                      tab === "income" ? "var(--success)" : "var(--danger)",
-                  }}
-                >
-                  ₹{i.amount}
+              {/* DROPDOWN HEADER */}
+              <button
+                onClick={() => toggleEntryDate(d)}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 14px",
+                  background: open ? "rgba(79,70,229,0.08)" : "var(--bg)",
+                  color: "var(--text)",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  borderRadius: 0,
+                }}
+              >
+                <span>
+                  📅 {d}{" "}
+                  <span className="muted" style={{ fontWeight: 400 }}>
+                    ({entriesForDay.length} entr
+                    {entriesForDay.length > 1 ? "ies" : "y"} · ₹
+                    {dayTotal.toFixed(2)})
+                  </span>
                 </span>
-                <button
-                  className="btn-ghost"
-                  style={{ padding: "2px 8px" }}
-                  onClick={() => del(i.id)}
-                >
-                  ✕
-                </button>
-              </div>
+                <span style={{ fontSize: 18 }}>{open ? "▲" : "▼"}</span>
+              </button>
+
+              {/* DROPDOWN BODY */}
+              {open && (
+                <div style={{ padding: "6px 10px 10px" }}>
+                  {entriesForDay.map((i) => (
+                    <div
+                      key={i.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 8,
+                        padding: "8px 0",
+                        borderBottom: "1px solid var(--border)",
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 600,
+                            lineHeight: 1.4,
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {i.description}
+                        </div>
+                        <div
+                          className="muted"
+                          style={{ fontSize: 11, marginTop: 4 }}
+                        >
+                          ⏰ {i.time || "—"}
+                        </div>
+                      </div>
+                      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                        <span
+                          style={{
+                            fontWeight: 700,
+                            color:
+                              tab === "income"
+                                ? "var(--success)"
+                                : "var(--danger)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ₹{i.amount}
+                        </span>
+                        <button
+                          className="btn-ghost"
+                          style={{ padding: "2px 8px" }}
+                          onClick={() => del(i.id)}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
+          );
+        })}
       </div>
+
+      {/* pulse animation */}
+      <style>{`
+        @keyframes speakPulse {
+          0%   { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
+          70%  { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
+          100% { box-shadow: 0 0 0 0 rgba(239,68,68,0);
+        }
+      `}</style>
     </div>
   );
 }
